@@ -1,0 +1,438 @@
+\documentclass[DIV=calc,paper=a4,fontsize=11pt,twocolumn]{scrartcl}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage[protrusion=true]{microtype}
+\usepackage{amsmath,amsfonts,amsthm}
+\usepackage{graphicx}
+% Compilazione da report/ (repo o consegna): figure in ../figures/
+\graphicspath{{../figures/}{figures/}}
+\usepackage[svgnames]{xcolor}
+\usepackage[hang,small,labelfont=bf,up,textfont=it,up]{caption}
+\usepackage{subfig}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{fix-cm}
+\usepackage{url}
+\usepackage{textcomp}
+\usepackage{verbatim}
+\usepackage{placeins}
+\usepackage{float}
+
+%%% Headers and footers
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\usepackage{lastpage}
+
+\lhead{}
+\chead{}
+\rhead{}
+\lfoot{\footnotesize \texttt{Lab.\ Bioinformatics I -- Module 2}}
+\cfoot{}
+\rfoot{\footnotesize page \thepage\ of \pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.0pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+%%% Drop cap for opening paragraph
+\usepackage{lettrine}
+\newcommand{\initial}[1]{%
+  \lettrine[lines=3,lhang=0.3,nindent=0em]{%
+    \color{DarkGoldenrod}{\textsf{#1}}}{}}
+
+%%% Title metadata
+\usepackage{titling}
+
+\newcommand{\HorRule}{\color{DarkGoldenrod}\rule{\textwidth}{1pt}}
+
+\pretitle{%
+  \vspace{-30pt}%
+  \noindent\HorRule\par\vskip0.6em%
+  \raggedright\fontsize{22}{26}\usefont{OT1}{phv}{b}{n}\color{DarkRed}\selectfont}
+\title{Building a Profile Hidden Markov Model\\[0.15em] for the Kunitz-type protease inhibitor domain}
+\posttitle{\par\vskip 0.5em}
+
+\preauthor{\begin{minipage}{\textwidth}\raggedright\large\lineskip 0.5em\usefont{OT1}{phv}{b}{sl}\color{DarkRed}}
+\author{Perla Lucaboni}
+\postauthor{\par\vskip1.2em\footnotesize\usefont{OT1}{phv}{m}{sl}\color{Black}
+  Alma Mater Studiorum -- University of Bologna\\
+  \texttt{perla.lucaboni@studio.unibo.it} \textbullet\
+  Laboratory of Bioinformatics I -- Module 2 \textbullet\
+  2026-05-25
+  \par\HorRule\end{minipage}}
+
+\date{}
+
+\begin{document}
+\twocolumn[%
+  \maketitle
+  \vspace{0.5em}
+]
+\thispagestyle{fancy}
+
+\begin{abstract}
+We built a profile Hidden Markov Model for Kunitz-type domains (Pfam PF00014) from Swiss-Prot entries with PDB cross-references, after a six-cysteine filter, MMseqs2 clustering [9], PDBeFold multiple structural alignment on PDB chains [8], and HMMER \texttt{hmmbuild} [5]. Validation used Swiss-Prot PF00014 positives with BLASTp decontamination against the training set (95\% identity, $\geq$50 aligned residues) [10] and N=8000 random negatives without PF00014; thresholds 0.0001, 1e-05, and 1e-06 were ranked by MCC with tie-break to the stricter E-value. At E$\leq$1e-05 the custom model reached MCC=0.9892, accuracy=0.9992, sensitivity=0.9793, specificity=1.0000, and precision=1.0000 (TP=331, TN=8000, FP=0, FN=7). The official Pfam PF00014 HMM was tested on the same sequences. The repository contains scripts, models, processed FASTA files, numerical results, and figures; analysis steps can be re-run with \texttt{bash scripts/00\_setup\_venv.sh} followed by \texttt{bash scripts/run\_all.sh}. Author: \url{perla.lucaboni@studio.unibo.it}.
+
+\medskip
+\noindent\textbf{Keywords:} Kunitz domain; PF00014; profile HMM; HMMER; PDBeFold; MMseqs2; Swiss-Prot; domain classification
+\end{abstract}
+
+\section{Introduction}
+
+\initial{P}roteases hydrolyse peptide bonds and govern processes as different as digestion, blood coagulation, cell-cycle regulation, immune response and host--pathogen interactions [1,2]. Their activity must be tightly controlled: unregulated proteolysis can degrade essential proteins and destabilise the cellular milieu. Endogenous protein inhibitors counter-balance protease activity by occluding their catalytic clefts, and \textbf{Kunitz-type domains} constitute one of the major families of serine-protease inhibitors [2,3].
+
+The prototypical member of the family is the \textbf{bovine pancreatic trypsin inhibitor (BPTI / aprotinin)}, a 58-residue monomeric protein with a compact disulfide-rich \textit{alpha+beta} fold stabilised by three conserved disulfide bridges (Cys5--Cys55, Cys14--Cys38, Cys30--Cys51) and featuring a twisted beta-hairpin together with a short C-terminal alpha-helix [2,3]. Its solvent-exposed P1 residue (Lys15) is inserted into the active site of trypsin with high affinity, mechanically blocking catalysis and explaining the use of aprotinin as an antifibrinolytic drug (Trasylol) in major surgery [3]. Despite their small size (typically 50--60 residues), members of the Kunitz family preserve this rigid scaffold across distant lineages, so that the structural geometry around the inhibitory loop is often more conserved than the primary sequence. This makes the family a natural target for \textbf{profile Hidden Markov Models (HMMs)}, which capture position-specific residue preferences together with insertions and deletions [4,5].
+
+The reference resource for the family is the \textbf{Pfam database} [4]: the Kunitz/BPTI family is registered under accession \textbf{PF00014} and is described by a curated seed multiple-sequence alignment together with a profile HMM. The associated HMM logo highlights the six strictly conserved cysteines that anchor the disulfide scaffold and a smaller set of residues important for protease recognition. The same family is annotated in UniProtKB/Swiss-Prot [6] as a \texttt{DOMAIN} feature, which is used in this work as the \textit{gold-standard} label.
+
+This report presents the Laboratory of Bioinformatics~I (Module~2) assignment: building and validating an in-house Kunitz HMM. The workflow comprises (i) a structurally informed Swiss-Prot seed with PDB cross-references, (ii) non-redundant clustering and multiple alignment, (iii) HMM training with HMMER, (iv) validation on PF00014-labelled Swiss-Prot entries with BLAST-based leakage control, (v) comparison with the official Pfam PF00014 model, and (vi) review of the remaining false negatives. All computational steps are implemented in the \texttt{scripts/} directory and can be re-run with \texttt{scripts/run\_all.sh}.
+
+\section{Materials and Methods}
+
+\subsection{Strategy for the selection of Kunitz structures}
+
+The course handout lists three ways to assemble a Kunitz seed: (i) start from a prototype PDB structure (e.g.\ BPTI/aprotinin) and search structurally similar chains (PDBeFold); (ii) take \textbf{UniProtKB/Swiss-Prot} entries annotated for PF00014 together with PDB cross-references; (iii) browse a structural classification such as CATH (superfamily 4.10.410.10) [11]. We used strategy~(ii) for reproducible dataset assembly via UniProt REST, and strategy~(i) at the \textbf{alignment} stage: MMseqs2 representatives were mapped to primary PDB chains (Table~\ref{tab:training_pdb}) and aligned with \textbf{PDBeFold} [8].
+
+\subsection{Training set (Swiss-Prot + PDB cross-reference)}
+
+\begin{itemize}
+  \item Query (UniProt REST): reviewed Swiss-Prot, non-fragment, PF00014 cross-reference, PDB cross-reference (\texttt{xref:pdb-*}), length 45--90 residues.
+  \item Heuristic filter: at least six cysteine residues in the downloaded sequence (proxy for the canonical disulfide pattern of the Kunitz fold).
+  \item Non-redundancy: MMseqs2 \texttt{easy-cluster} (min-seq-id 0.90, coverage 0.80) [9]; one representative is kept per cluster to avoid over-weighting close paralogues.
+  \item Resulting MMseqs2 cluster representatives: \textbf{12}; PDB chains in the final structural MSA after QC: \textbf{10}.
+\end{itemize}
+
+\subsection{Multiple structural alignment and custom HMM training}
+
+\begin{itemize}
+  \item PDB chain export: \texttt{scripts/pdb\_chain\_export.py} writes \texttt{pdb\_efold\_ids.txt} and \texttt{pdb\_efold\_ids\_clean.txt} automatically from \texttt{results/training\_pdb\_table.csv}.
+  \item Multiple structural alignment: the ten-chain list is submitted to the \textbf{EBI PDBeFold/SSM web server} [8]; the exported FASTA is stored as \texttt{data\_processed/pdbe\_fold\_raw/alignment.fasta} and re-ingested by \texttt{03\_align\_pdbefold.py --ingest}. The web submission is the only non-scripted step; downstream analysis is fully reproducible from the archived alignment file.
+  \item Pre-PDBeFold QC: \texttt{2JOT:A} and \texttt{2M01:A} excluded after preliminary RMSD screening (\texttt{results/pdbe\_fold\_outliers.txt}); all ten submitted chains retained in the final MSA.
+  \item HMM training: \texttt{hmmbuild --amino} --- HMMER 3.4 [5]; self-consistency \texttt{hmmsearch} on \texttt{train\_pdb\_chains.fasta}.
+  \item Output model: \texttt{models/kunitz.hmm}.
+\end{itemize}
+
+\subsection{Structural quality control (Foldseek)}
+
+Pairwise TM-scores among the PDB seed chains (\texttt{results/structural\_tm\_matrix.csv}) were computed with Foldseek [12] and support a coherent Kunitz fold (Figure~\ref{fig:struct_tm}). This analysis is independent of MSA construction.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/structural_tm_heatmap.png}
+  \caption{Pairwise structural similarity (Foldseek) among PDB-anchored training chains retained in the structural MSA.}
+  \label{fig:struct_tm}
+\end{figure}
+
+\paragraph{PDB cross-references of cluster representatives.}
+Table~\ref{tab:training_pdb} links each MMseqs2 representative to a primary PDB chain (exported to \texttt{results/training\_pdb\_table.csv}, column \texttt{in\_pdbe\_msa}).
+
+\begin{table*}[t]
+  \caption{Training cluster representatives (after MMseqs2) with primary PDB cross-reference from UniProt (release 2026\_01). Chain ranges follow the UniProt \texttt{Chains} property. Entries \texttt{2JOT:A} and \texttt{2M01:A} are listed as MMseqs2 representatives with PDB evidence but were excluded from the final PDBeFold MSA after RMSD-based pre-screening (\texttt{results/pdbe\_fold\_outliers.txt}).}
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3pt}
+  % MSA: colonna centrata (c); Note: p{} larga + raggedright per evitare sillabe brutte
+  \begin{tabular}{@{}llrrrlcc>{\raggedright\arraybackslash}p{4.5cm}@{}}
+    \toprule
+    UniProt & PDB & Ch. & Len. & Cys & Meth. & \# & MSA & Note \\
+    \midrule
+    A0A1Z0YU59 & 5M4V & A & 57 & 6 & X-ray & 2 & yes & Mambaquaretin-1 \\
+    P68425     & 2JOT & A & 88 & 6 & NMR   & 1 & no  & Spider toxin; chain 34--88 \\
+    C0HLB2     & 6A5I & A & 68 & 6 & NMR   & 1 & yes & PPTI-like inhibitor \\
+    G9I929     & 4NTW & B & 84 & 7 & X-ray & 3 & yes & Micrurus neurotoxin \\
+    P00979     & 1DEM & A & 60 & 6 & NMR   & 2 & yes & Dendrotoxin homolog \\
+    P00989     & 1BUN & B & 85 & 8 & X-ray & 1 & yes & $\beta$-bungarotoxin B2 \\
+    P0DJ46     & 2M01 & A & 80 & 6 & NMR   & 1 & no  & Scorpion Kunitz toxin \\
+    P25660     & 1JC6 & A & 65 & 6 & NMR   & 1 & yes & Bungarotoxin Kunitz IX \\
+    Q5ZPJ7     & 2M99 & A & 81 & 6 & NMR   & 1 & yes & Cobra Kunitz inhibitor \\
+    Q90WA1     & 3BYB & A & 83 & 6 & X-ray & 4 & yes & Textilinin-1 \\
+    A0A6B7FBD3 & 9IJW & A & 85 & 7 & NMR   & 1 & yes & Sea-anemone PI toxin \\
+    P81658     & 1BF0 & A & 60 & 6 & NMR   & 3 & yes & Calcicludine homolog \\
+    \bottomrule
+  \end{tabular}
+  \label{tab:training_pdb}
+\end{table*}
+
+\subsection{Validation set, negatives and leakage control}
+
+Positive labels are \textit{gold standard} UniProtKB/Swiss-Prot entries cross-referenced to PF00014 [4,6]. Specifically:
+
+\begin{itemize}
+  \item Positives: reviewed Swiss-Prot entries with PF00014, \textbf{excluding training accessions} and any sequence flagged by \textbf{BLASTp} against the training representatives at $\geq$95\% identity over $\geq$50 aligned residues [10] --- this removes residual sequence-level leakage between training and validation.
+  \item Negatives: reviewed Swiss-Prot entries without PF00014, randomly sampled to a target of \textbf{N=8000} sequences with fixed seed \textbf{42} for reproducibility. The negative prevalence in the test design therefore differs from a whole-Swiss-Prot scan, but the resulting metrics remain internally consistent for the present benchmark.
+  \item Scoring: \texttt{hmmsearch} domain tabular output; sequences without any domain hit are assigned \textbf{E = 10.0} for classification (conservative default that keeps them as predicted negatives at any reasonable threshold).
+\end{itemize}
+
+\subsection{Performance metrics and threshold selection}
+
+For every E-value cut-off we build the confusion matrix and report \textbf{accuracy} = (TP+TN)/N, \textbf{sensitivity} (= recall) = TP/(TP+FN), \textbf{specificity} = TN/(TN+FP) and \textbf{precision} = TP/(TP+FP). We also report the \textbf{Matthews Correlation Coefficient} (MCC) [7], which is stable under class imbalance and is used to choose the operating threshold.
+
+We scanned thresholds [0.0001, 1e-05, 1e-06] and maximised MCC [7]. Chosen threshold:
+
+\begin{small}
+\begin{verbatim}
+threshold=1e-05
+mcc=0.989158
+tp=331 tn=8000 fp=0 fn=7
+tie_break=at_equal_mcc_pick_smaller_E_threshold
+\end{verbatim}
+\end{small}
+
+\subsection{Pfam PF00014 benchmark}
+
+To put the custom HMM in context we extract the official \textbf{Pfam PF00014} model from the Pfam-A release archive (single-model extraction to \texttt{models/PF00014\_pfam.hmm}) and we run \texttt{hmmsearch} on the exact same \texttt{data\_processed/test\_combined.fasta}, with the same \texttt{-Z} calibration. The head-to-head comparison is reported in \S3.4 (Table and discussion).
+
+\subsection{Swiss-Prot universe (UniProt search totals)}
+
+The following counts are a fixed snapshot from the UniProtKB REST search API (\texttt{X-Total-Results} header at \url{https://rest.uniprot.org/uniprotkb/search}), using the same query language as \texttt{scripts/config.py}. They are not recomputed by \texttt{scripts/run\_all.sh}.
+
+\textbf{Generated (UTC):} \texttt{2026-05-20T21:30:26+00:00}
+
+Counts are \textbf{UniProtKB search totals} (\texttt{size=0}) from the \texttt{X-Total-Results} response header. They contextualize the \textbf{full} Swiss-Prot reviewed universe vs this project's \textbf{sampled} negative benchmark.
+
+\paragraph{Reviewed Swiss-Prot, non-fragment (all)}
+\begin{itemize}
+  \item \textbf{Query:} \texttt{(reviewed:true) AND (fragment:false)}
+  \item \textbf{Total:} \textbf{565,361} (UniProt release \texttt{2026\_01}, 28-January-2026)
+\end{itemize}
+
+\paragraph{Validation positives (PF00014, before leakage filter)}
+\begin{itemize}
+  \item \textbf{Query:} \texttt{(reviewed:true) AND (fragment:false) AND (xref:pfam-PF00014)}
+  \item \textbf{Total:} \textbf{368}
+\end{itemize}
+
+\paragraph{Validation negative pool (no PF00014)}
+\begin{itemize}
+  \item \textbf{Query:} \texttt{(reviewed:true) AND (fragment:false) AND NOT (xref:pfam-PF00014)}
+  \item \textbf{Total:} \textbf{564,993}
+\end{itemize}
+
+\paragraph{Training query (PF00014 + PDB xref + length)}
+\begin{itemize}
+  \item \textbf{Query:} \texttt{(reviewed:true) AND (fragment:false) AND (length:[45 TO 90]) AND (xref:pdb-*) AND (xref:pfam-PF00014)}
+  \item \textbf{Total:} \textbf{15}
+\end{itemize}
+
+\paragraph{Relation to this benchmark}
+\begin{itemize}
+  \item Because the full negative Swiss-Prot pool is extremely large, the confusion-matrix benchmark used \textbf{all 338 decontaminated PF00014 positives} and a \textbf{fixed random sample of 8000} reviewed non-PF00014 proteins (seed 42; \S2.5).
+  \item Swiss-Prot-wide annotation counts (\S2.8) are reported separately to contextualize expected prevalence; MCC/precision/recall describe this controlled test design, not a proteome-wide scan.
+\end{itemize}
+
+\subsection{Software versions (local PATH)}
+
+Recorded in \texttt{results/software\_versions.txt} by \texttt{scripts/10\_collect\_software\_versions.py} (external tools on PATH during pipeline execution; see \S6).
+
+\paragraph{hmmbuild}
+\begin{small}
+\begin{verbatim}
+# hmmbuild :: profile HMM construction from MSA
+# HMMER 3.4 (Aug 2023); http://hmmer.org/
+Usage: hmmbuild [-options] <hmmfile_out> <msafile>
+\end{verbatim}
+\end{small}
+
+\paragraph{hmmsearch}
+\begin{small}
+\begin{verbatim}
+# hmmsearch :: search profile(s) against a sequence database
+# HMMER 3.4 (Aug 2023); http://hmmer.org/
+Usage: hmmsearch [options] <hmmfile> <seqdb>
+\end{verbatim}
+\end{small}
+
+\paragraph{PDBeFold} EBI PDBeFold/SSM web server: \url{https://www.ebi.ac.uk/msd-srv/ssm/}. Input: \texttt{pdb\_efold\_ids\_clean.txt} (exported by \texttt{03\_align\_pdbefold.py --export-only}); output FASTA archived under \texttt{data\_processed/pdbe\_fold\_raw/}.
+
+\paragraph{mmseqs} \texttt{18-8cc5c}
+
+\paragraph{blastp} \texttt{blastp: 2.17.0+} (Package: blast 2.17.0)
+
+\subsection{Data provenance and reproducibility}
+
+\begin{itemize}
+  \item \textbf{UniProt provenance:} the dataset was downloaded via the UniProtKB REST endpoint \url{https://rest.uniprot.org/}. Each fetch is timestamped and the UniProt release header is recorded in \texttt{data\_raw/uniprot\_fetch\_log.txt}.
+  \item \textbf{Fetch log:} \texttt{data\_raw/uniprot\_fetch\_log.txt} records the UniProt release header for downloaded FASTA files. The processed sampled negatives included in the repository are stored in \texttt{data\_processed/val\_neg.fasta}.
+  \item \textbf{One-shot reproduction:} all scripts and outputs are under the project directory. Run \texttt{bash scripts/00\_setup\_venv.sh} then \texttt{bash scripts/run\_all.sh}.
+\end{itemize}
+
+\section{Results}
+
+\begin{itemize}
+  \item Validation positives after decontamination: \textbf{338}; negatives: \textbf{8000}.
+  \item Structural MSA: \textbf{10} PDB chains, \textbf{57} alignment columns (PDBeFold web; RMSD QC in \texttt{results/pdbe\_fold\_qc.csv}).
+  \item Operating point: \textbf{E $\leq$ 1e-05} (see \S2.6).
+\end{itemize}
+
+\subsection{Multiple structural alignment}
+
+PDBeFold aligned ten Kunitz-domain PDB chains into an MSA of 57 columns; five columns show strong cysteine conservation in the HMM logo (Figure~\ref{fig:logo}). Although the canonical Kunitz fold contains six conserved cysteines, only five positions appear as strongly conserved in the logo after PDBeFold trimming and QC. The sixth position is less prominent, likely because of terminal trimming, structural-alignment boundaries, or variability in the retained PDB chain segments; the six-cysteine content was nevertheless enforced at the sequence-selection stage (\S2.2). Figure~\ref{fig:pdbe_rmsd} reports per-chain RMSD QC; Figure~\ref{fig:heatmap} shows per-column amino-acid frequencies of the structural MSA.
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=0.92\columnwidth]{fig_pdbe_fold_rmsd.png}
+  \caption{PDBeFold / structural QC: mean RMSD per retained PDB chain (\texttt{results/pdbe\_fold\_qc.csv}).}
+  \label{fig:pdbe_rmsd}
+\end{figure}
+
+\subsection{Metrics vs threshold (custom HMM)}
+
+\begin{table}[htbp]
+  \caption{Custom HMM performance across E-value thresholds.}
+  \centering
+  \small
+  \begin{tabular}{lrrrrrrrrr}
+    \toprule
+    threshold & MCC & acc. & sens. & spec. & prec. & TP & TN & FP & FN \\
+    \midrule
+    0.0001 & 0.9892 & 0.9992 & 0.9793 & 1.0000 & 1.0000 & 331 & 8000 & 0 & 7 \\
+    1e-05  & 0.9892 & 0.9992 & 0.9793 & 1.0000 & 1.0000 & 331 & 8000 & 0 & 7 \\
+    1e-06  & 0.9876 & 0.9990 & 0.9763 & 1.0000 & 1.0000 & 330 & 8000 & 0 & 8 \\
+    \bottomrule
+  \end{tabular}
+  \label{tab:metrics}
+\end{table}
+
+\begin{figure}[!t]
+  \centering
+  \subfloat[MCC vs E-value threshold\label{fig:mcc}]{%
+    \includegraphics[width=0.48\columnwidth]{fig_mcc_vs_threshold.png}}
+  \hfill
+  \subfloat[Confusion matrix at E$\leq$1e-05\label{fig:confusion}]{%
+    \includegraphics[width=0.48\columnwidth]{fig_confusion_matrix.png}}
+  \caption{Threshold scan (left) and confusion matrix at the official operating point (right): \textbf{TP=331}, \textbf{TN=8000}, \textbf{FP=0}, \textbf{FN=7}.}
+\end{figure}
+
+\subsection{Error analysis (FN / FP lists)}
+
+Official E-value threshold: \textbf{1e-05} (from \texttt{chosen\_threshold.txt}). \textbf{False positives:} none in this benchmark.
+
+\textbf{False negatives} (annotated Kunitz, not predicted at E$\leq$1e-05): see \texttt{results/fn\_fp\_lists.csv} (N=7). Four FN still have domain hits above the selected threshold (best E-values from 1.1e-4 to 1.3e-2); three have no domain hit (E=10).
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=0.92\columnwidth]{fig_hmm_logo.png}
+  \caption{Sequence logo of the custom Kunitz HMM (PDBeFold structural MSA match columns). Five columns reach $\geq$80\% cysteine frequency in the logo; all ten chains retain six cysteines each, and the six-cysteine filter was applied at sequence selection (\S2.2).}
+  \label{fig:logo}
+\end{figure}
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=0.92\columnwidth]{fig_training_alignment_frequencies.png}
+  \caption{Per-column amino-acid frequencies on the PDBeFold structural MSA (\texttt{data\_processed/train\_aln.fasta}).}
+  \label{fig:heatmap}
+\end{figure}
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.88\textwidth]{fig_pipeline.png}
+  \caption{End-to-end analysis pipeline from UniProt fetch to \texttt{hmmsearch} evaluation and Pfam benchmark (script mapping in \S6).}
+  \label{fig:pipeline}
+\end{figure*}
+
+\FloatBarrier
+\subsection{Pfam PF00014 vs custom HMM (same labels)}
+
+Chosen official threshold (custom pipeline): \textbf{1e-05}.
+
+\begin{table}[t]
+  \caption{Head-to-head metrics at E$\leq$1e-05.}
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{2pt}
+  \begin{tabular}{@{}lrrrrrrrrr@{}}
+    \toprule
+    Model & MCC & Acc. & Sens. & Spec. & Prec. & TP & TN & FP & FN \\
+    \midrule
+    Custom & 0.9892 & 0.9992 & 0.9793 & 1.00 & 1.00 & 331 & 8000 & 0 & 7 \\
+    Pfam & 0.9938 & 0.9995 & 0.9882 & 1.00 & 1.00 & 334 & 8000 & 0 & 4 \\
+    \bottomrule
+  \end{tabular}
+  \label{tab:pfam}
+\end{table}
+
+The Pfam family HMM is trained on a broad seed alignment and is not identical to our structure-informed Swiss-Prot/PDB-derived seed. This comparison uses the \textbf{same} \texttt{hmmsearch} scoring protocol and label definitions as the custom model.
+
+Pfam best-on-grid (tie-break): threshold=0.0001, MCC=0.9985.
+
+\textbf{Best-on-grid comparison.} At E$\leq$1e-5 the official Pfam model slightly outperforms the custom HMM on recall (0.9882 vs 0.9793) while both remain perfectly precise. The custom model uses a compact PDBeFold-aligned seed of ten PDB chains after RMSD QC.
+
+\subsection{Benchmark scope vs ``all Swiss-Prot'' (course slide~20)}
+
+The assignment also asks to \textit{find the domain in all Swiss-Prot sequences} and to comment on annotations and domain distribution. We address this at two complementary levels.
+
+\paragraph{Swiss-Prot universe (counts).} \S2.8 reports UniProt totals for reviewed Swiss-Prot (565{,}361 entries), for the PF00014-positive pool (368) and for sequences without PF00014 (564{,}993). These numbers describe where Kunitz domains are expected in the full database.
+
+\paragraph{Quantitative hmmsearch benchmark (this repository).} Because the full negative Swiss-Prot pool is extremely large (564{,}993 reviewed entries without PF00014), the confusion-matrix benchmark was performed on \textbf{all 338 decontaminated PF00014 positives} and on a \textbf{fixed random sample of 8000} reviewed non-PF00014 proteins (seed 42; \S2.5). Swiss-Prot-wide annotation counts (\S2.8) are reported separately to contextualize expected prevalence. This design yields reproducible accuracy, sensitivity, specificity, and MCC on a controlled test set rather than a proteome-wide scan.
+
+\paragraph{Relation to annotations.} On the 338 positive benchmark sequences, the custom model agrees with Pfam-based labels at E$\leq$1e-05 for 331 entries (sensitivity 0.9793); seven false negatives (\S3.3) include multi-domain and divergent inhibitors. No false positive was observed among the 8000 negatives.
+
+\section{Discussion}
+
+The training MSA is a PDBeFold multiple structural alignment of ten PDB Kunitz chains. At E$\leq$1e-05 the custom HMM reaches MCC=0.9892, accuracy=0.9992, specificity=1.0000 and sensitivity=0.9793 on 338+8000 sequences with BLASTp leakage control (\S2.5). Precision is 1.0000 (no false positives). The Pfam PF00014 benchmark on the same test set is reported in \S3.4.
+
+The final structural MSA was restricted to ten high-confidence PDB chains after RMSD-based QC. This compact seed was preferred to maximise structural consistency and avoid noisy or poorly aligned chains. A larger seed could improve sensitivity toward divergent Kunitz subfamilies, as suggested by the seven false negatives and by the slightly higher recall of the official Pfam model.
+
+All seven errors are false negatives (\S3.3): four borderline scores above 1e-5 and three sequences with no domain hit. Several FN are long or multi-domain invertebrate inhibitors, which may be harder to detect with an HMM trained on compact PDB domain chains.
+
+\textbf{Limitations.} (i) Pfam-only gold standard [4]; (ii) sampled negative benchmark (N=8000) rather than exhaustive Swiss-Prot negatives; (iii) structural MSA from the EBI PDBeFold/SSM web server: PDB identifiers are exported automatically and the returned FASTA is archived in \texttt{data\_processed/pdbe\_fold\_raw/alignment.fasta} for scripted re-ingest---only the web submission step is manual; (iv) compact ten-chain seed after RMSD pre-screening; (v) Pfam PF00014 can score slightly higher at the same threshold.
+
+\section{Conclusions}
+
+We built a profile HMM for the PF00014/Kunitz family from a Swiss-Prot seed (12 MMseqs2 representatives, \textbf{10} PDB chains in the PDBeFold MSA), trained with HMMER~3 [5], and evaluated on decontaminated PF00014 positives and N=8000 random negatives.
+
+At E$\leq$1e-05, MCC=0.9892, accuracy=0.9992, sensitivity=0.9793, specificity=1.0000 and precision=1.0000 (331 TP, 8000 TN, 0 FP, 7 FN). False negatives are analysed in \S3.3.
+
+\textbf{Outlook.} Seed expansion via CATH 4.10.410.10; cross-validation; InterPro-based labels; ablation with a sequence-only alignment on the same representatives.
+
+\section{Supplementary materials (GitHub layout)}
+
+Below we comment each supplementary file included in the GitHub repository. A compact execution summary appears in \texttt{README.txt}.
+
+\textbf{Pipeline scripts (\texttt{scripts/})} --- numbered shell entry points, executed in order by \texttt{scripts/run\_all.sh}:
+
+\begin{itemize}
+  \item \texttt{00\_setup\_venv.sh} --- creates a local \texttt{.venv} and installs \texttt{requirements.txt}.
+  \item \texttt{01\_fetch\_training.py} --- queries UniProt REST and writes the structurally-anchored training FASTA + provenance log.
+  \item \texttt{02\_cluster\_mmseqs.py} --- non-redundant clustering (MMseqs2) and export of \texttt{results/training\_pdb\_table.csv} (Table~\ref{tab:training_pdb}).
+  \item \texttt{03\_align\_pdbefold.py} --- exports PDB chain lists, ingests the PDBeFold web FASTA, writes \texttt{train\_aln.fasta}.
+  \item \texttt{04\_hmm\_build\_and\_selfcheck.py} --- \texttt{hmmbuild} + self-consistency \texttt{hmmsearch} on \texttt{train\_pdb\_chains.fasta}.
+  \item \texttt{05\_fetch\_validation.py} --- downloads validation positives (PF00014) and a random negative pool.
+  \item \texttt{06\_remove\_leakage.py} --- BLASTp filter that removes training-positive leakage from the validation set.
+  \item \texttt{07\_hmmsearch\_and\_metrics.py} --- \texttt{hmmsearch} on the test set + accuracy / sensitivity / specificity / precision / MCC per threshold.
+  \item \texttt{08\_list\_fn\_fp.py} --- exports FN/FP accessions at the chosen threshold to \texttt{results/fn\_fp\_lists.csv} (\S3.3).
+  \item \texttt{09\_pfam\_benchmark.py} --- head-to-head benchmark vs Pfam PF00014 official HMM (\S3.4).
+  \item \texttt{10\_collect\_software\_versions.py} --- captures tool versions (\S2.9).
+  \item \texttt{11\_make\_hmm\_logo.py} --- information-content sequence logo of the training MSA match columns.
+  \item \texttt{12\_plot\_figures.py} --- figures for the report (MCC vs threshold, confusion matrix, pipeline, alignment heatmap).
+  \item Helper modules: \texttt{config.py}, \texttt{pdb\_chain\_export.py}, \texttt{eval\_common.py}, \texttt{fasta\_utils.py}, \texttt{uniprot\_io.py}, \texttt{training\_pdb\_export.py}, \texttt{structural\_seed\_compare.py}.
+\end{itemize}
+
+\textbf{Models (\texttt{models/})} --- \texttt{kunitz.hmm} (custom profile HMM); \texttt{PF00014\_pfam.hmm} (official Pfam PF00014 model for benchmark in \S3.4).
+
+\textbf{Processed data (\texttt{data\_processed/})} --- \texttt{train\_cluster\_rep.fasta}, \texttt{train\_pdb\_chains.fasta}, \texttt{pdb\_efold\_ids.txt}, \texttt{pdb\_efold\_ids\_clean.txt}, \texttt{train\_aln.fasta}, \texttt{data\_processed/pdbe\_fold\_raw/alignment.fasta} (PDBeFold web export), \texttt{val\_pos\_decontam.fasta}, \texttt{val\_neg.fasta}, \texttt{test\_combined.fasta}.
+
+\textbf{Numerical results (\texttt{results/})} --- \texttt{metrics\_by\_threshold.csv}, \texttt{pdbe\_fold\_qc.csv}, \texttt{pdbe\_fold\_outliers.txt}, \texttt{pfam\_metrics\_by\_threshold.csv}, \texttt{chosen\_threshold.txt}, \texttt{fn\_fp\_lists.csv}, \texttt{training\_pdb\_table.csv}, \texttt{structural\_seed\_comparison.txt}, \texttt{structural\_tm\_matrix.csv}, \texttt{software\_versions.txt}, raw \texttt{hmmsearch} tabular output.
+
+\textbf{Figures (\texttt{figures/})} --- PNG files referenced in this report, including the Foldseek TM heatmap (\S2.4).
+
+\textbf{Report (\texttt{report/})} --- \texttt{REPORT\_KUNITZ\_HMM.tex} (this document; PDF optional).
+
+\section*{References}
+\small
+\begin{enumerate}
+  \item Laskowski M, Kato I. Protein inhibitors of proteinases. \textit{Annual Review of Biochemistry}, 1980;49:593--626. doi:10.1146/annurev.bi.49.070180.003113.
+  \item Ranasinghe S, McManus DP. Structure and function of invertebrate Kunitz serine protease inhibitors. \textit{Developmental \& Comparative Immunology}, 2013;39(3):247--258. doi:10.1016/j.dci.2012.10.008.
+  \item Krowarsch D, Cierpicki T, Jelen F, Otlewski J. Canonical protein inhibitors of serine proteases. \textit{Cellular and Molecular Life Sciences}, 2003;60(11):2427--2444. doi:10.1007/s00018-003-3120-x.
+  \item Mistry J, Chuguransky S, Williams L, \textit{et al.} Pfam: The protein families database in 2021. \textit{Nucleic Acids Research}, 2021;49(D1):D412--D419. doi:10.1093/nar/gkaa913.
+  \item Eddy SR. Accelerated profile HMM searches. \textit{PLoS Computational Biology}, 2011;7(10):e1002195. doi:10.1371/journal.pcbi.1002195.
+  \item The UniProt Consortium. UniProt: the Universal Protein Knowledgebase in 2025. \textit{Nucleic Acids Research}, 2025;53(D1):D609--D617. doi:10.1093/nar/gkae1010.
+  \item Matthews BW. Comparison of the predicted and observed secondary structure of T4 phage lysozyme. \textit{Biochimica et Biophysica Acta --- Protein Structure}, 1975;405(2):442--451. doi:10.1016/0005-2795(75)90109-9.
+  \item Krissinel E, Henrick K. Inference of macromolecular assemblies from crystalline state. \textit{Journal of Molecular Biology}, 2007;372(3):774--797. doi:10.1016/j.jmb.2007.05.022.
+  \item Steinegger M, S\"oding J. MMseqs2 enables sensitive protein sequence searching for the analysis of massive data sets. \textit{Nature Biotechnology}, 2017;35(11):1026--1028. doi:10.1038/nbt.3988.
+  \item Camacho C, Coulouris G, Avagyan V, \textit{et al.} BLAST+: architecture and applications. \textit{BMC Bioinformatics}, 2009;10:421. doi:10.1186/1471-2105-10-421.
+  \item Sillitoe I, Bordin N, Dawson N, \textit{et al.} CATH: increased structural coverage of functional space. \textit{Nucleic Acids Research}, 2021;49(D1):D266--D273. doi:10.1093/nar/gkaa1079.
+  \item van Kempen M, Kim SS, Tumescheit C, \textit{et al.} Fast and accurate protein structure search with Foldseek. \textit{Nature Biotechnology}, 2024;42:243--246. doi:10.1038/s41587-023-01773-0.
+\end{enumerate}
+
+\end{document}

@@ -1,0 +1,13 @@
+uniprot_accession,pdb_id,pdb_chain,sequence_length,cysteine_count,structure_method,pdb_xref_count,in_pdbe_msa,protein_name
+A0A1Z0YU59,5M4V,A,57,6,X-ray,2,yes,Mambaquaretin-1
+P68425,2JOT,A,88,6,NMR,1,no,Kunitz-type kappaPI-theraphotoxin-Hs1a
+C0HLB2,6A5I,A,68,6,NMR,1,yes,Kunitz-type serine protease inhibitor PPTI
+G9I929,4NTW,B,84,7,X-ray,3,yes,Kunitz-type neurotoxin MitTx-alpha
+P00979,1DEM,A,60,6,NMR,2,yes,Kunitz-type serine protease inhibitor homolog de…
+P00989,1BUN,B,85,8,X-ray,1,yes,Kunitz-type serine protease inhibitor homolog be…
+P0DJ46,2M01,A,80,6,NMR,1,no,Kunitz-type serine protease inhibitor LmKTT-1a
+P25660,1JC6,A,65,6,NMR,1,yes,Kunitz-type serine protease inhibitor IX
+Q5ZPJ7,2M99,A,81,6,NMR,1,yes,Kunitz-type serine protease inhibitor NACI
+Q90WA1,3BYB,A/B/C,83,6,X-ray,4,yes,Kunitz-type serine protease inhibitor textilinin…
+A0A6B7FBD3,9IJW,A,85,7,NMR,1,yes,PI-stichotoxin-Hcr2i
+P81658,1BF0,A,60,6,NMR,3,yes,Kunitz-type serine protease inhibitor homolog ca…

@@ -1,0 +1,47 @@
+Software versions captured from external tools on PATH during pipeline execution.
+
+hmmbuild
+
+```
+# hmmbuild :: profile HMM construction from multiple sequence alignments
+# HMMER 3.4 (Aug 2023); http://hmmer.org/
+# Copyright (C) 2023 Howard Hughes Medical Institute.
+# Freely distributed under the BSD open source license.
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Usage: hmmbuild [-options] <hmmfile_out> <msafile>
+```
+
+hmmsearch
+
+```
+# hmmsearch :: search profile(s) against a sequence database
+# HMMER 3.4 (Aug 2023); http://hmmer.org/
+# Copyright (C) 2023 Howard Hughes Medical Institute.
+# Freely distributed under the BSD open source license.
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Usage: hmmsearch [options] <hmmfile> <seqdb>
+```
+
+mmseqs
+
+```
+18-8cc5c
+```
+
+blastp
+
+```
+blastp: 2.17.0+
+ Package: blast 2.17.0, build Jul  1 2025 12:49:33
+Critical: (310.5) External MBEDTLS version mismatch: 3.6.5 headers vs. 3.6.6 runtime
+```
+
+foldseek
+
+```
+GITDIR-NOTFOUND
+```
+
+PDBeFold
+
+Web service: https://www.ebi.ac.uk/msa/pdbe/fold/ (multiple structural alignment; input `data_processed/pdb_efold_ids.txt`).

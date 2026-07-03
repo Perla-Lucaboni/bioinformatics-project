@@ -1,0 +1,28 @@
+# Python environment / cache
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# OS noise
+.DS_Store
+Thumbs.db
+
+# Scratch dirs created at runtime by external tools
+data_processed/mmseqs_tmp/
+results/blast_db/
+
+# Verbose hmmsearch text dumps (the .domtblout files are kept)
+results/hmmsearch_*.txt
+
+# Heavy raw UniProt FASTA: rebuilt deterministically by scripts/01 and scripts/05
+data_raw/train_swissprot_*.fasta
+data_raw/val_pos_all.fasta
+data_raw/val_neg_sample.fasta
+
+# Temporary report build artifacts
+report/*.log
+report/*.html
+report/*.aux
+report/*.out
+report/*.synctex.gz

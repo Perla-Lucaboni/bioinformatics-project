@@ -1,0 +1,11 @@
+efold_id,uniprot_id,chain_length,mean_rmsd,q_score,status
+5M4V:A,A0A1Z0YU59,57,5.3723,,kept
+6A5I:A,C0HLB2,56,3.7413,,kept
+4NTW:B,G9I929,54,4.9279,,kept
+1DEM:A,P00979,55,3.4530,,kept
+1BUN:B,P00989,53,3.6821,,kept
+1JC6:A,P25660,55,4.0244,,kept
+2M99:A,Q5ZPJ7,56,5.5958,,kept
+3BYB:A,Q90WA1,55,3.2381,,kept
+9IJW:A,A0A6B7FBD3,56,4.1347,,kept
+1BF0:A,P81658,55,3.5364,,kept

@@ -1,0 +1,5 @@
+Chains excluded from PDBeFold input after preliminary RMSD QC (12 MMseqs2 representatives -> 10 chains):
+2JOT:A
+2M01:A
+
+Final PDBeFold MSA: 10 chains, all kept (see results/pdbe_fold_qc.csv).

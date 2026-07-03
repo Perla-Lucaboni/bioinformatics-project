@@ -1,0 +1,25 @@
+#                                                                            --- full sequence --- -------------- this domain -------------   hmm coord   ali coord   env coord
+# target name        accession   tlen query name           accession   qlen   E-value  score  bias   #  of  c-Evalue  i-Evalue  score  bias  from    to  from    to  from    to  acc description of target
+#------------------- ---------- ----- -------------------- ---------- ----- --------- ------ ----- --- --- --------- --------- ------ ----- ----- ----- ----- ----- ----- ----- ---- ---------------------
+C0HLB2|6A5I:A        -             67 train_aln            -             57     4e-31   98.0   7.7   1   1   2.3e-31   4.5e-31   97.8   7.7     1    56     2    57     2    58 0.98 UniProt=C0HLB2 PDB=6A5I:A len=67
+A0A1Z0YU59|5M4V:A    -             57 train_aln            -             57   1.3e-30   96.4  10.3   1   1   6.7e-31   1.3e-30   96.3  10.3     1    56     1    56     1    57 0.98 UniProt=A0A1Z0YU59 PDB=5M4V:A len=57
+P25660|1JC6:A        -             65 train_aln            -             57     5e-30   94.5   8.6   1   1   2.8e-30   5.6e-30   94.3   8.6     1    56     3    58     3    59 0.98 UniProt=P25660 PDB=1JC6:A len=65
+Q5ZPJ7|2M99:A        -             57 train_aln            -             57   6.4e-30   94.1  10.0   1   1   3.5e-30   6.9e-30   94.1  10.0     1    56     1    56     1    57 0.98 UniProt=Q5ZPJ7 PDB=2M99:A len=57
+Q90WA1|3BYB:A        -             58 train_aln            -             57   1.2e-29   93.3   6.0   1   1   6.5e-30   1.3e-29   93.2   6.0     1    56     3    58     3    58 0.99 UniProt=Q90WA1 PDB=3BYB:A len=58
+P00979|1DEM:A        -             60 train_aln            -             57   1.3e-28   89.9   7.5   1   1   7.3e-29   1.5e-28   89.8   7.5     2    56     4    58     3    59 0.97 UniProt=P00979 PDB=1DEM:A len=60
+P81658|1BF0:A        -             60 train_aln            -             57   1.4e-28   89.9   5.4   1   1   7.5e-29   1.5e-28   89.8   5.4     2    56     4    58     3    59 0.98 UniProt=P81658 PDB=1BF0:A len=60
+P00989|1BUN:B        -             61 train_aln            -             57   6.4e-27   84.5   8.0   1   1   3.5e-27   7.1e-27   84.4   8.0     1    56     3    58     3    59 0.98 UniProt=P00989 PDB=1BUN:B len=61
+A0A6B7FBD3|9IJW:A    -             58 train_aln            -             57   8.9e-26   80.9   7.7   1   1   4.7e-26   9.4e-26   80.8   7.7     2    56     3    57     2    58 0.97 UniProt=A0A6B7FBD3 PDB=9IJW:A len=58
+G9I929|4NTW:B        -             59 train_aln            -             57   9.3e-22   68.0  10.5   1   1   5.1e-22     1e-21   67.9  10.5     1    56     2    58     2    59 0.94 UniProt=G9I929 PDB=4NTW:B len=59
+P68425|2JOT:A        -             55 train_aln            -             57     2e-20   63.8   7.0   1   1     1e-20   2.1e-20   63.7   7.0     4    57     3    54     1    54 0.95 UniProt=P68425 PDB=2JOT:A len=55
+P0DJ46|2M01:A        -             59 train_aln            -             57   1.4e-19   61.1   7.1   1   1   7.6e-20   1.5e-19   60.9   7.1     3    56     2    55     1    56 0.97 UniProt=P0DJ46 PDB=2M01:A len=59
+#
+# Program:         hmmsearch
+# Version:         3.4 (Aug 2023)
+# Pipeline mode:   SEARCH
+# Query file:      models/kunitz.hmm
+# Target file:     data_processed/train_pdb_chains.fasta
+# Option settings: hmmsearch --domtblout results/hmmsearch_train_self.domtblout -Z 24 models/kunitz.hmm data_processed/train_pdb_chains.fasta 
+# Current dir:     .
+# Date:            Thu May 28 16:04:25 2026
+# [ok]

@@ -1,0 +1,7 @@
+PDBeFold structural alignment QC
+n_input=10 n_kept=10
+msa_columns=57
+high_cys_columns=5
+mean_rmsd_kept=4.1706
+min_rmsd_kept=3.2381
+max_rmsd_kept=5.5958

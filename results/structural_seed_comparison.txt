@@ -1,0 +1,9 @@
+Structural alignment QC (PDBeFold MSA + Foldseek TM)
+PDB single-chain models: 12
+Foldseek min(alnTM,tTM) off-diagonal: mean=0.789 min=0.000 max=0.925
+Pairs with TM>=0.5: 130/132
+Training MSA length=57; columns with >=80% Cys=5
+
+Qualitative conclusion:
+PDBeFold aligns structurally equivalent residues of the Kunitz fold;
+Foldseek confirms high pairwise fold similarity among PDB-anchored chains.
